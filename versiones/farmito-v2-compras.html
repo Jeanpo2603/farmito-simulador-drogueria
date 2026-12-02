@@ -136,6 +136,33 @@ img,canvas{max-width:100%}
 
 /* ====================== 1.5 MUNDO 2D, TICKER, TOOLTIP Y BOTONES ====================== */
 .wrap{max-width:1120px; margin:0 auto; padding:18px 18px 12px}
+/* Panel de eventos en curso: a la derecha del depósito en pantallas anchas, debajo en las demás */
+#gameWrap{position:relative}
+#evPanel{position:absolute; top:18px; left:calc(100% + 6px); width:300px; max-height:calc(100vh - 140px); overflow:auto;
+  background:var(--dlgbg); color:var(--txt); border:4px solid var(--ink); border-radius:18px; box-shadow:0 6px 0 var(--ink); padding:12px 12px 10px}
+#evPanel h4{margin:0 0 8px; font:400 17px/1.1 var(--px); color:var(--blue); letter-spacing:.03em; display:flex; align-items:center; gap:8px}
+#evPanel h4 .n{margin-left:auto; font:700 12px var(--mono); background:var(--red); color:#fff; border-radius:999px; padding:2px 9px}
+#evPanel h4 .n.cero{background:var(--txt3)}
+#evPanel details{border:3px solid var(--ink); border-radius:12px; margin:0 0 8px; background:var(--panel2); overflow:hidden}
+#evPanel summary{cursor:pointer; list-style:none; padding:8px 10px; font:700 13px/1.25 var(--term); display:flex; gap:8px; align-items:flex-start}
+#evPanel summary::-webkit-details-marker{display:none}
+#evPanel summary .ic{flex:none; width:10px; height:10px; border-radius:50%; margin-top:4px; background:var(--red); box-shadow:0 0 0 2px var(--ink)}
+#evPanel summary .ic.amb{background:var(--yellow)} #evPanel summary .ic.azu{background:var(--sky)}
+#evPanel summary .evdur{display:block; font:700 11px var(--mono); color:var(--txt3); margin-top:2px}
+#evPanel summary:after{content:"▾"; margin-left:auto; font-size:12px; color:var(--txt3)}
+#evPanel details[open] summary:after{content:"▴"}
+#evPanel .bd{padding:0 10px 9px; font-size:12.5px; line-height:1.4}
+#evPanel .bd ul{margin:4px 0 0; padding-left:16px}
+#evPanel .bd li{margin:2px 0}
+#evPanel .vacio{font-size:12.5px; line-height:1.4; color:var(--txt2); margin:0}
+#evPanel .pie{font-size:11px; color:var(--txt3); margin:6px 2px 0; line-height:1.35}
+@media (max-width:1779px){ #evPanel{position:static; width:auto; max-height:none; margin:14px 0 0} }
+@media (min-width:1100px) and (max-width:1779px){
+  #gameWrap{max-width:1460px; display:grid; grid-template-columns:minmax(0,1fr) 290px; column-gap:18px; align-items:start}
+  #gameWrap > *{grid-column:1}
+  #gameWrap > #evPanel{grid-column:2; grid-row:1 / span 4; margin:0; max-height:calc(100vh - 120px); overflow:auto}
+}
+#gameWrap.hide{display:none}
 #worldWrap{position:relative; line-height:0; border:5px solid var(--ink); border-radius:22px; overflow:hidden;
   box-shadow:0 7px 0 var(--ink); outline:4px solid var(--gold); outline-offset:-13px}
 #world{width:100%; height:auto; background:var(--worldbg); display:block; touch-action:none}
@@ -442,6 +469,7 @@ details.ref > summary{cursor:pointer; font:700 13px var(--mono); color:var(--txt
     <button class="btn ok" id="btnRonda" type="button">EJECUTAR RONDA SEMANAL ▸</button>
   </div>
   <p class="hintline" id="hint">Camina con las flechas o WASD (o haz clic en el piso) · acércate a un escritorio y pulsa <b>E</b> o haz clic sobre él</p>
+  <aside id="evPanel" aria-label="Eventos en curso"></aside>
 </div>
 
 <!-- 2.4 Controles táctiles -->
@@ -1774,6 +1802,7 @@ function emitirOC(prodId, provId, cant, condicion, auto){
   const [a,c,b] = etaEstimado(provId, prodId);
   const pv = PV[provId];
   let lt = Math.max(1, Math.round(MOTOR.tiempoEntregaTriangular(a,c,b)));          // LT ~ Triangular(a, c, b), RF-04
+  const lt0 = lt;
   if(pv.tipo==='imp' && evActivo('aduana'))     lt += ri(CFG.retrasoAduana[0], CFG.retrasoAduana[1]);       // RN-07
   if(pv.tipo==='nac' && evActivo('transporte')) lt += ri(CFG.retrasoTransporte[0], CFG.retrasoTransporte[1]);
   const disp = S.dispo[provId][prodId] || 0;
@@ -1790,7 +1819,7 @@ function emitirOC(prodId, provId, cant, condicion, auto){
   S.seq.oc++;
   const emRonda = S.r - 1;
   const o = {id, prod:prodId, prov:provId, cant, entregable, pagado:q.total, condicion, total:q.total,
-    costoU:(q.total - q.imp)/Math.max(1,cant), emitida:S.dia, emRonda, ltDias:lt,
+    costoU:(q.total - q.imp)/Math.max(1,cant), emitida:S.dia, emRonda, ltDias:lt, tri:[a,c,b], extra:lt-lt0,
     llegaRonda: emRonda + Math.max(1, Math.ceil(lt/7)), estado:'transito'};
   S.ordenes.unshift(o);
   registrarDecision(auto ? 'compra-automatica' : 'compra', {prod:prodId, prov:provId, cant, sugerida:sugAntes, cond:condicion, total:q.total,
@@ -2191,7 +2220,7 @@ const EFECTOS = {
     S.eventos.push({tipo:'aduana', dias:ri(7,14)});
     let n = 0;
     for(const o of S.ordenes.filter(x=>x.estado==='transito' && PV[x.prov].tipo==='imp' && x.llegaRonda>=S.r)){
-      o.ltDias += ri(CFG.retrasoAduana[0], CFG.retrasoAduana[1]);
+      const dA = ri(CFG.retrasoAduana[0], CFG.retrasoAduana[1]); o.ltDias += dA; o.extra = (o.extra||0) + dA;
       o.llegaRonda = Math.max(o.llegaRonda, o.emRonda + Math.ceil(o.ltDias/7)); n++;
     }
     inf.eventos.push('Retraso aduanal'+(n?' · '+n+' orden(es) importada(s) demorada(s)':''));
@@ -2210,7 +2239,7 @@ const EFECTOS = {
     S.eventos.push({tipo:'transporte', dias:7});
     let n = 0;
     for(const o of S.ordenes.filter(x=>x.estado==='transito' && PV[x.prov].tipo==='nac' && x.llegaRonda>=S.r)){
-      o.ltDias += ri(CFG.retrasoTransporte[0], CFG.retrasoTransporte[1]);
+      const dT = ri(CFG.retrasoTransporte[0], CFG.retrasoTransporte[1]); o.ltDias += dT; o.extra = (o.extra||0) + dT;
       o.llegaRonda = Math.max(o.llegaRonda, o.emRonda + Math.ceil(o.ltDias/7)); n++;
     }
     for(const d of S.despachos.filter(x=>!x.entregado)) d.llega += ri(1,2);
@@ -3317,6 +3346,53 @@ function renderHud(){
     el.textContent = txt; el.style.setProperty('--tdur', Math.max(28, txt.length*0.2)+'s');
   }
   renderControles();
+  renderEventos();
+}
+/* renderEventos(): panel lateral con los eventos en curso y sus efectos sobre la partida */
+const EV_ABIERTOS = new Set();
+function infoEvento(e){
+  const rondas = Math.ceil(e.dias/7), dur = 'quedan '+e.dias+' día'+(e.dias===1?'':'s')+' · '+rondas+' ronda'+(rondas===1?'':'s');
+  const ocImp = S.ordenes.filter(o=>o.estado==='transito' && PV[o.prov].tipo==='imp').length;
+  const ocNac = S.ordenes.filter(o=>o.estado==='transito' && PV[o.prov].tipo==='nac').length;
+  const sens = PRODUCTOS.filter(p=>p.epi>1).sort((a,b)=>b.epi-a.epi);
+  switch(e.tipo){
+    case 'impuesto': return {nom:'Suspensión de la exención del IVA', ic:'azu', dur, ef:[
+      'Los medicamentos pasan a estar gravados al '+pc(CFG.iva,0)+', en compras y en ventas.',
+      'Cada orden de compra cuesta más: revisa la caja antes de pagar de contado.',
+      'Al terminar, vuelve la exención y el precio de compra baja.']};
+    case 'aduana': return {nom:'Retraso aduanal', ic:'amb', dur, ef:[
+      'Las órdenes a importadores suman entre '+CFG.retrasoAduana[0]+' y '+CFG.retrasoAduana[1]+' días al tiempo de entrega.',
+      'Afecta lo que ya viene en camino'+(ocImp?' ('+ocImp+' orden(es) importada(s) en tránsito)':'')+' y lo que pidas mientras dure.',
+      'Riesgo de quiebre de stock en los importados: considera un proveedor nacional.']};
+    case 'transporte': return {nom:'Falla de transporte', ic:'amb', dur, ef:[
+      'Las órdenes a proveedores nacionales suman entre '+CFG.retrasoTransporte[0]+' y '+CFG.retrasoTransporte[1]+' días'+(ocNac?' ('+ocNac+' en tránsito)':'')+'.',
+      'Los despachos a las farmacias tardan uno o dos días más.',
+      'Pedir un poco antes protege el nivel de servicio.']};
+    case 'desabast': return {nom:'Desabastecimiento · '+PV[e.prov].nom, ic:'', dur, ef:[
+      PV[e.prov].nom+' baja su fiabilidad a la cuarta parte: es probable que entregue incompleto.',
+      'Las órdenes a este proveedor pueden llegar con faltante.',
+      'Elige otro proveedor en Compras mientras dure.']};
+    case 'epidemia': return {nom:(e.nom || 'Brote epidemiológico'), ic:'', dur, ef:[
+      'Sube la demanda de '+sens.map(p=>p.nom.toLowerCase()+' (×'+fmt(p.epi,1)+')').join(' y ')+'.',
+      'El pronóstico tarda en reaccionar: la orden sugerida puede quedarse corta.',
+      'Si pides tarde, la mercancía puede llegar cuando el brote ya pasó.']};
+    case 'alerta': return {nom:'Alerta sanitaria', ic:'', dur, ef:[
+      'Los tiempos de entrega se alargan: optimista +20 %, más probable +30 %, pesimista +40 %.',
+      'Se vigilan los precios: respeta el tope de margen.',
+      'Se levanta al terminar su duración.']};
+  }
+  return {nom:NOMBRE_EVENTO[e.tipo] || e.tipo, ic:'', dur, ef:[]};
+}
+function renderEventos(){
+  const box = document.getElementById('evPanel'); if(!box || !S) return;
+  box.querySelectorAll('details').forEach(d=>{ if(d.open) EV_ABIERTOS.add(d.dataset.k); else EV_ABIERTOS.delete(d.dataset.k); });
+  const ev = S.eventos.filter(e=>e.dias>0);
+  box.innerHTML = '<h4>EVENTOS EN CURSO<span class="n'+(ev.length?'':' cero')+'">'+ev.length+'</span></h4>' +
+    (ev.length ? ev.map(e=>{ const f = infoEvento(e), k = e.tipo+'|'+(e.prov||'')+'|'+(e.nom||'');
+      return '<details data-k="'+esc(k)+'"'+(EV_ABIERTOS.has(k)?' open':'')+'><summary><span class="ic '+f.ic+'"></span><span>'+esc(f.nom)+'<span class="evdur">'+esc(f.dur)+'</span></span></summary>'+
+        '<div class="bd"><b>Posibles efectos en tu partida:</b><ul>'+f.ef.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div></details>'; }).join('')
+      : '<p class="vacio">Sin eventos en curso. Vesper está tranquilo… por ahora. Cuando ocurra un evento aparecerá aquí con sus efectos.</p>') +
+    '<p class="pie">Pulsa un evento para ver cómo puede afectar tu partida. La duración baja 7 días por ronda.</p>';
 }
 function renderControles(){
   const b = document.getElementById('btnRonda'); if(!b || !S) return;
@@ -3381,7 +3457,7 @@ function vCompras(){
       <td>${s.pr.adoptado ? esc(NOM_MODELO[s.pr.usado]) : 'Línea base: '+esc(NOM_MODELO[s.pr.usado])+'<div class="note">el modelo no superó a la base</div>'}</td>
       <td class="n mono">${fmtU(s.pr.h(1))}</td><td class="n mono">${fmtU(s.PI)}</td><td class="n mono">${fmtU(s.Sobj)}</td>
       <td class="n mono">${fmtU(s.Qv)}${s.Qv!==s.Q?'<div class="note">de '+fmtU(s.Q)+'</div>':''}</td>
-      <td>${s.Qv>0 ? '<span class="tag y">REPONER</span>' : '<span class="tag g">CUBIERTO</span>'}${s.notas.length?' <span class="tag r" title="'+esc(s.notas.join(' '))+'">PASO 6</span>':''}</td>
+      <td>${s.Qv>0 ? '<span class="tag y">REPONER</span>' : '<span class="tag b" title="La posición de inventario (existencias + lo que viene en camino − lo pendiente) ya alcanza el nivel objetivo S: no hace falta pedir esta ronda, queda esperar lo que está por recibir.">POR RECIBIR</span>'}${s.notas.length?' <span class="tag r" title="'+esc(s.notas.join(' '))+'">PASO 6</span>':''}</td>
       <td><button class="btn sm ${s.id===COM.prod?'b2':'sec'}" data-usar="${s.id}" type="button">${s.id===COM.prod?'VIENDO':'VER'}</button></td></tr>`).join('')}</tbody></table></div>
     <p class="note" style="padding:0 15px 12px">PI = existencias + tránsito − demanda pendiente. La orden sugerida ya pasó por el paso 6 (capacidad y caja). Pulsa VER para revisar el cálculo y cargarla en la cotización.</p></div>
 
@@ -3472,15 +3548,16 @@ function vCompras(){
 
   <div class="card"><h3>ÓRDENES DE COMPRA<span class="sp"></span><span class="tag n">${S.ordenes.filter(o=>o.estado==='transito').length} EN TRÁNSITO</span></h3>
     <div class="tw"><table>
-      <thead><tr><th>OC</th><th>Medicamento</th><th>Proveedor</th><th class="n">Cajas</th><th class="n">Total</th><th>Pago</th><th class="n">LT</th><th>Estado</th></tr></thead>
+      <thead><tr><th>OC</th><th>Medicamento</th><th>Proveedor</th><th class="n">Cajas</th><th class="n">Total</th><th>Pago</th><th>Recepción posible</th><th class="n">LT</th><th>Estado</th></tr></thead>
       <tbody>${S.ordenes.slice(0,24).map(o=>`<tr>
         <td class="mono">${o.id}</td><td>${esc(P[o.prod].nom)}</td><td>${esc(PV[o.prov].nom)}</td>
         <td class="n mono">${fmtU(o.cant)}</td><td class="n mono">${o.pagado?um(o.total,0):'heredada'}</td>
         <td>${o.condicion==='contado'?'contado':'crédito '+(o.condicion==='cred30'?30:60)+' d'}</td>
+        <td>${recepcionPosible(o)}</td>
         <td class="n mono">${o.estado==='transito'?'—':o.ltDias+' d'}</td>
         <td>${o.estado==='transito'?`<span class="tag b">ENTRA EN LA RONDA ${o.llegaRonda}</span>`
             : (o.faltante>0?'<span class="tag y">RECIBIDA CON FALTANTE</span>':'<span class="tag g">RECIBIDA</span>')}</td>
-      </tr>`).join('') || '<tr><td colspan="8"><div class="empty">Todavía no has emitido ninguna orden.</div></td></tr>'}</tbody>
+      </tr>`).join('') || '<tr><td colspan="9"><div class="empty">Todavía no has emitido ninguna orden.</div></td></tr>'}</tbody>
     </table></div></div>
 
   <details class="ref card" style="padding:0 15px"><summary>DEMANDA INTERMITENTE · CROSTON, SBA Y TSB (IMPLEMENTADOS, INACTIVOS EN LA PRIMERA FASE)</summary>
@@ -3492,6 +3569,15 @@ function vCompras(){
           <td class="n mono">${fmtU(PRONOSTICO.croston(y))}</td><td class="n mono">${fmtU(PRONOSTICO.sba(y))}</td><td class="n mono">${fmtU(PRONOSTICO.tsb(y))}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="note" style="margin-bottom:14px">Clasificación de Syntetos–Boylan: la demanda es intermitente si el intervalo medio entre demandas (ADI) es ≥ 1,32. La cartera piloto es de rotación alta o media (ADI = 1), por eso estos métodos no se activan; quedan listos para la ampliación de la cartera.</p>
   </details>`;
+}
+/* recepcionPosible(): días posibles de llegada de una orden según la triangular (a, c, b)
+   de su cotización: optimista · más probable · pesimista, más el retraso por eventos. */
+function recepcionPosible(o){
+  const t = o.tri || etaEstimado(o.prov, o.prod), e = o.emitida, x = o.extra || 0;
+  const dia = d => e + d + x, ronda = d => o.emRonda + Math.max(1, Math.ceil((d + x)/7));
+  if(o.estado!=='transito') return '<span class="note">recibida el día '+(e + o.ltDias)+'</span>';
+  return '<div class="mono" style="white-space:nowrap"><span title="Optimista (a)">día '+dia(t[0])+'</span> · <b title="Más probable (c)">'+dia(t[1])+'</b> · <span title="Pesimista (b)">'+dia(t[2])+'</span></div>'+
+    '<div class="note">optimista · más probable · pesimista (rondas '+ronda(t[0])+' a '+ronda(t[2])+')'+(x?' · <b style="color:var(--rojo)">+'+x+' d por evento</b>':'')+'</div>';
 }
 function bindCompras(){
   const g = id => document.getElementById(id);
