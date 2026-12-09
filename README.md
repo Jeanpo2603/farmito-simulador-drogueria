@@ -14,7 +14,7 @@ Proyecto de grado de la Escuela de Ingeniería Industrial de la Universidad Cat�
 | Carpeta o archivo | Contenido |
 |---|---|
 | `index.html` | Página de inicio con el acceso a las versiones publicadas. |
-| `versiones/` | Las entregas semanales publicadas hasta la semana 4 (un archivo HTML autocontenido cada una). |
+| `versiones/` | Las entregas semanales publicadas hasta la semana 5 (un archivo HTML autocontenido cada una). |
 
 ## Versiones
 
@@ -24,7 +24,7 @@ Proyecto de grado de la Escuela de Ingeniería Industrial de la Universidad Cat�
 | 2 | `farmito-v2-compras.html` | Compras y sistema de soporte de decisiones | Disponible |
 | 3 | `farmito-v3-inventario.html` | Inventario, lotes y cadena de frío | Disponible |
 | 4 | `farmito-v4-despacho.html` | Despacho y demanda de las farmacias | Disponible |
-| 5 | — | Personal y capacidad operativa | En construcción (disponible el 1 de diciembre) |
+| 5 | `farmito-v5-personal.html` | Personal y capacidad operativa | Disponible |
 | 6 | — | Cumplimiento y marco legal | En construcción (disponible el 5 de diciembre) |
 | 7 | — | Indicadores e integración de los siete módulos | En construcción (disponible el 9 de diciembre) |
 
